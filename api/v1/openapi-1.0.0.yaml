@@ -15,13 +15,6 @@ servers:
       port:
         default: "443"
         description: Server port
-    variables:
-      domain:
-        default: api
-        description: Subdomain for the API server
-      port:
-        default: "443"
-        description: Server port
 paths:
   /public/orgs:
     get:
