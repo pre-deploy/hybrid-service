@@ -1,0 +1,674 @@
+openapi: 3.0.3
+info:
+  title: Organizations Aggregate API
+  version: 1.0.0
+  description: |
+    REST API for managing Organization aggregate root, its Value Objects, and BankAccount entities.
+    Comments: added /public prefix for external gateway routing.
+servers:
+  - url: https://{domain}.vtabele.org:{port}/public/api/v1
+    description: API server
+    variables:
+      domain:
+        default: api
+        description: Subdomain for the API server
+      port:
+        default: "443"
+        description: Server port
+    variables:
+      domain:
+        default: api
+        description: Subdomain for the API server
+      port:
+        default: "443"
+        description: Server port
+paths:
+  /public/orgs:
+    get:
+      tags: [Organizations]
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+        - name: status
+          in: query
+          description: Filter by organization status
+          schema: {$ref: '#/components/schemas/OrganizationStatus'}
+        - name: legalForm
+          in: query
+          description: Filter by legal form
+          schema: {$ref: '#/components/schemas/LegalForm'}
+      responses:
+        '200':
+          description: Paginated list of organizations
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationListResponse'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: listOrgs
+      summary: Get paginated list of organizations
+    post:
+      tags: [Organizations]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOrganizationRequest'}
+        required: true
+      responses:
+        '201':
+          description: Base organization created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Organization'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: createOrg
+      summary: Create base organization without Value Objects
+  /public/orgs/{id}:
+    get:
+      tags: [Organizations]
+      responses:
+        '200':
+          description: Full organization aggregate
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Organization'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgById
+      summary: Get full organization aggregate by ID
+    delete:
+      tags: [Organizations]
+      responses:
+        '204':
+          description: Organization deleted
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrg
+      summary: Delete organization aggregate
+    patch:
+      tags: [Organizations]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateOrganizationRootRequest'}
+        required: true
+      responses:
+        '200':
+          description: Organization root updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationRoot'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: updateOrgRoot
+      summary: Update organization root attributes (legalForm, status)
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/root:
+    get:
+      tags: [Organizations]
+      responses:
+        '200':
+          description: Organization root attributes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationRoot'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgRoot
+      summary: Get only root properties of organization without Value Objects
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/name:
+    get:
+      tags: [Organization Value Objects]
+      responses:
+        '200':
+          description: Organization name details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationName'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgName
+      summary: Get OrganizationName Value Object
+    put:
+      tags: [Organization Value Objects]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OrganizationName'}
+        required: true
+      responses:
+        '200':
+          description: Organization name updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganizationName'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: upsertOrgName
+      summary: Set or replace OrganizationName Value Object
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/tax-details:
+    get:
+      tags: [Organization Value Objects]
+      responses:
+        '200':
+          description: Tax details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxDetails'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgTaxDetails
+      summary: Get TaxDetails Value Object
+    put:
+      tags: [Organization Value Objects]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaxDetails'}
+        required: true
+      responses:
+        '200':
+          description: Tax details updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaxDetails'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: upsertOrgTaxDetails
+      summary: Set or replace TaxDetails Value Object
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/legal-address:
+    get:
+      tags: [Organization Value Objects]
+      responses:
+        '200':
+          description: Legal address
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Address'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgLegalAddress
+      summary: Get legal Address Value Object
+    put:
+      tags: [Organization Value Objects]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Address'}
+        required: true
+      responses:
+        '200':
+          description: Legal address updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Address'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: upsertOrgLegalAddress
+      summary: Set or replace legal Address Value Object
+    delete:
+      tags: [Organization Value Objects]
+      responses:
+        '204':
+          description: Legal address cleared
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrgLegalAddress
+      summary: Clear legal Address Value Object
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/actual-address:
+    get:
+      tags: [Organization Value Objects]
+      responses:
+        '200':
+          description: Actual address
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Address'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgActualAddress
+      summary: Get actual Address Value Object
+    put:
+      tags: [Organization Value Objects]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Address'}
+        required: true
+      responses:
+        '200':
+          description: Actual address updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Address'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: upsertOrgActualAddress
+      summary: Set or replace actual Address Value Object
+    delete:
+      tags: [Organization Value Objects]
+      responses:
+        '204':
+          description: Actual address cleared
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrgActualAddress
+      summary: Clear actual Address Value Object
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/director:
+    get:
+      tags: [Organization Value Objects]
+      responses:
+        '200':
+          description: Director details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Director'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgDirector
+      summary: Get Director Value Object
+    put:
+      tags: [Organization Value Objects]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Director'}
+        required: true
+      responses:
+        '200':
+          description: Director details updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Director'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: upsertOrgDirector
+      summary: Set or replace Director Value Object
+    delete:
+      tags: [Organization Value Objects]
+      responses:
+        '204':
+          description: Director cleared
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrgDirector
+      summary: Clear Director Value Object
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/bank-accounts:
+    get:
+      tags: [Organization Bank Accounts]
+      responses:
+        '200':
+          description: List of bank accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/BankAccount'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: listOrgBankAccounts
+      summary: Get all bank accounts of organization
+    post:
+      tags: [Organization Bank Accounts]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpsertBankAccountRequest'}
+        required: true
+      responses:
+        '201':
+          description: Bank account added
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BankAccount'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: addOrgBankAccount
+      summary: Add a new bank account to organization
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/bank-accounts/{accountId}:
+    get:
+      tags: [Organization Bank Accounts]
+      responses:
+        '200':
+          description: Bank account details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BankAccount'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgBankAccountById
+      summary: Get specific bank account by ID
+    put:
+      tags: [Organization Bank Accounts]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpsertBankAccountRequest'}
+        required: true
+      responses:
+        '200':
+          description: Bank account updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BankAccount'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: updateOrgBankAccount
+      summary: Update specific bank account
+    delete:
+      tags: [Organization Bank Accounts]
+      responses:
+        '204':
+          description: Bank account removed
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrgBankAccount
+      summary: Remove bank account from organization
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+      - $ref: '#/components/parameters/BankAccountIdParam'
+  /public/orgs/{id}/branches:
+    get:
+      tags: [Organization Branches]
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/OffsetParam'
+        - name: status
+          in: query
+          description: Filter by branch status
+          schema: {$ref: '#/components/schemas/BranchStatus'}
+      responses:
+        '200':
+          description: Paginated list of branches
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BranchListResponse'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: listOrgBranches
+      summary: Get paginated list of organization branches
+    post:
+      tags: [Organization Branches]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateBranchRequest'}
+        required: true
+      responses:
+        '201':
+          description: Branch created successfully
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Branch'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: createOrgBranch
+      summary: Create a new organization branch
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+  /public/orgs/{id}/branches/{branchId}:
+    get:
+      tags: [Organization Branches]
+      responses:
+        '200':
+          description: Branch details
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Branch'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgBranchById
+      summary: Get branch details by ID
+    delete:
+      tags: [Organization Branches]
+      responses:
+        '204':
+          description: Branch deleted successfully
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrgBranch
+      summary: Delete branch from organization
+    patch:
+      tags: [Organization Branches]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateBranchRequest'}
+        required: true
+      responses:
+        '200':
+          description: Branch updated successfully
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Branch'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: updateOrgBranch
+      summary: Update branch base attributes (name, kpp, status)
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+      - $ref: '#/components/parameters/BranchIdParam'
+  /public/orgs/{id}/branches/{branchId}/address:
+    get:
+      tags: [Organization Branches]
+      responses:
+        '200':
+          description: Branch address
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Address'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: getOrgBranchAddress
+      summary: Get branch Address Value Object
+    put:
+      tags: [Organization Branches]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Address'}
+        required: true
+      responses:
+        '200':
+          description: Branch address updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Address'}
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: upsertOrgBranchAddress
+      summary: Set or replace branch Address Value Object
+    delete:
+      tags: [Organization Branches]
+      responses:
+        '204':
+          description: Branch address cleared
+        default: {$ref: '#/components/responses/DefaultError'}
+      operationId: deleteOrgBranchAddress
+      summary: Clear branch Address Value Object
+    parameters:
+      - $ref: '#/components/parameters/OrganizationIdParam'
+      - $ref: '#/components/parameters/BranchIdParam'
+components:
+  schemas:
+    LegalForm:
+      description: Legal form - LLC, JSC, PJSC, IE (Individual Entrepreneur), SELF_EMPLOYED
+      enum: [LLC, JSC, PJSC, IE, SELF_EMPLOYED]
+      type: string
+    OrganizationStatus:
+      description: Organization status in system / FNS
+      enum: [ACTIVE, LIQUIDATING, LIQUIDATED, SUSPENDED]
+      type: string
+    OrganizationRoot:
+      required: [id, legalForm, status, createdAt, updatedAt]
+      type: object
+      properties:
+        id: {format: uuid, type: string, example: 550e8400-e29b-41d4-a716-446655440000}
+        legalForm: {$ref: '#/components/schemas/LegalForm'}
+        status: {$ref: '#/components/schemas/OrganizationStatus'}
+        createdAt: {format: date-time, type: string}
+        updatedAt: {format: date-time, type: string}
+    Organization:
+      allOf:
+        - {$ref: '#/components/schemas/OrganizationRoot'}
+        - required: [bankAccounts]
+          type: object
+          properties:
+            name: {$ref: '#/components/schemas/OrganizationName'}
+            taxDetails: {$ref: '#/components/schemas/TaxDetails'}
+            legalAddress: {$ref: '#/components/schemas/Address'}
+            actualAddress: {$ref: '#/components/schemas/Address'}
+            bankAccounts:
+              type: array
+              items: {$ref: '#/components/schemas/BankAccount'}
+    CreateOrganizationRequest:
+      required: [legalForm]
+      type: object
+      properties:
+        legalForm: {$ref: '#/components/schemas/LegalForm'}
+        status: {$ref: '#/components/schemas/OrganizationStatus', default: ACTIVE}
+    UpdateOrganizationRootRequest:
+      type: object
+      properties:
+        legalForm: {$ref: '#/components/schemas/LegalForm'}
+        status: {$ref: '#/components/schemas/OrganizationStatus'}
+    OrganizationListResponse:
+      required: [items, total, limit, offset]
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Organization'}
+        total: {type: integer, format: int64, minimum: 0}
+        limit: {type: integer, format: int32, minimum: 1}
+        offset: {type: integer, format: int32, minimum: 0}
+    OrganizationName:
+      required: [shortName, fullName]
+      type: object
+      properties:
+        shortName: {type: string}
+        fullName: {type: string}
+    TaxDetails:
+      required: [inn]
+      type: object
+      properties:
+        inn: {type: string, pattern: '^\d{10}(\d{2})?$'}
+        kpp: {type: string, pattern: '^\d{9}$'}
+        ogrn: {type: string, pattern: '^\d{13}(\d{2})?$'}
+    Address:
+      required: [country, city, street]
+      type: object
+      properties:
+        postalCode: {type: string}
+        country: {type: string}
+        region: {type: string}
+        city: {type: string}
+        street: {type: string}
+        house: {type: string}
+        apartment: {type: string}
+    Director:
+      required: [fullName]
+      type: object
+      properties:
+        fullName: {type: string}
+        position: {type: string}
+        inn: {type: string, pattern: '^\d{12}$'}
+    BankAccount:
+      required: [id, accountNumber, bankName, bik]
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        accountNumber: {type: string}
+        correspondentAccount: {type: string}
+        bankName: {type: string}
+        bik: {type: string, pattern: '^\d{9}$'}
+        isPrimary: {type: boolean, default: false}
+    UpsertBankAccountRequest:
+      required: [accountNumber, bankName, bik]
+      type: object
+      properties:
+        accountNumber: {type: string}
+        correspondentAccount: {type: string}
+        bankName: {type: string}
+        bik: {type: string, pattern: '^\d{9}$'}
+        isPrimary: {type: boolean, default: false}
+    BranchStatus:
+      description: Branch status
+      enum: [ACTIVE, CLOSED, SUSPENDED]
+      type: string
+    Branch:
+      required: [id, organizationId, name, status, createdAt, updatedAt]
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        name: {type: string}
+        kpp: {type: string, pattern: '^\d{9}$'}
+        status: {$ref: '#/components/schemas/BranchStatus'}
+        address: {$ref: '#/components/schemas/Address'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    BranchListResponse:
+      required: [items, total, limit, offset]
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Branch'}
+        total: {type: integer, format: int64, minimum: 0}
+        limit: {type: integer, format: int32, minimum: 1}
+        offset: {type: integer, format: int32, minimum: 0}
+    CreateBranchRequest:
+      required: [name]
+      type: object
+      properties:
+        name: {type: string}
+        kpp: {type: string, pattern: '^\d{9}$'}
+        status: {$ref: '#/components/schemas/BranchStatus', default: ACTIVE}
+    UpdateBranchRequest:
+      type: object
+      properties:
+        name: {type: string}
+        kpp: {type: string, pattern: '^\d{9}$'}
+        status: {$ref: '#/components/schemas/BranchStatus'}
+    Error:
+      required: [code, message]
+      type: object
+      properties:
+        code: {type: string}
+        message: {type: string}
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      description: Maximum number of items to return
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+    OffsetParam:
+      name: offset
+      in: query
+      description: Number of items to skip
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        default: 0
+    OrganizationIdParam:
+      name: id
+      in: path
+      required: true
+      description: Organization ID
+      schema:
+        type: string
+        format: uuid
+    BankAccountIdParam:
+      name: accountId
+      in: path
+      required: true
+      description: Bank account ID
+      schema:
+        type: string
+        format: uuid
+    BranchIdParam:
+      name: branchId
+      in: path
+      required: true
+      description: Branch ID
+      schema:
+        type: string
+        format: uuid
+  responses:
+    DefaultError:
+      description: Unexpected error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
