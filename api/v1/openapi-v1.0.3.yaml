@@ -1,842 +1,867 @@
 openapi: 3.0.3
 info:
-  title: Organizations Directory & Aggregate API
-  version: 1.0.3
-  description: |
-    REST API for an Organization directory with geographically distributed branches (on map)
-    and hierarchical business activity categories, managed via a draft-based approval workflow.
+    title: Organizations Directory & Aggregate API
+    version: 1.0.3
+    description: >
+        REST API for an Organization directory with geographically distributed branches (on map)
 
-    Routing & role separation:
-    - /public/*  : Read-only catalog access to finalized organizations, branches on map, and activity tree.
-    - /drafts/*  : Low-privilege Manager operations (create, view, edit, submit, delete drafts).
-    - /auditor/* : Auditor operations (review submitted drafts, finalize into DB without history, or reject).
+        and hierarchical business activity categories, managed via a draft-based approval workflow.
 
+
+        Routing & role separation:
+
+        - /public/*  : Read-only catalog access to finalized organizations, branches on map, and activity
+        tree.
+
+        - /drafts/*  : Low-privilege Manager operations (create, view, edit, submit, delete drafts).
+
+        - /auditor/* : Auditor operations (review submitted drafts, finalize into DB without history, or
+        reject).
 servers:
-  - url: https://{domain}.vtabele.org:{port}/api/v1
-    description: API server
-    variables:
-      domain:
-        default: www
-        description: API subdomain
-      port:
-        default: "443"
-        description: Server port
-
+    -
+        url: https://{domain}.vtabele.org:{port}/api/v1
+        description: API server
+        variables:
+            domain:
+                default: www
+                description: API subdomain
+            port:
+                default: '443'
+                description: Server port
 paths:
-  /public/activity-categories:
-    get:
-      tags: [Catalog]
-      operationId: listActivityCategories
-      summary: Get hierarchical tree of business activity categories
-      description: Returns category tree (e.g. Construction -> Finishing Works -> Tilers) for directory navigation and filtering.
-      responses:
-        "200":
-          description: Hierarchical list of root activity categories with nested children
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ActivityCategoryNode'
-        default:
-          $ref: '#/components/responses/DefaultError'
-
-  /public/orgs:
-    get:
-      tags: [Organizations]
-      operationId: listOrgs
-      summary: Search and paginate finalized organizations in directory
-      parameters:
-        - $ref: '#/components/parameters/LimitParam'
-        - $ref: '#/components/parameters/OffsetParam'
-        - name: status
-          in: query
-          description: Filter by organization status
-          schema:
-            $ref: '#/components/schemas/OrganizationStatus'
-        - name: legalForm
-          in: query
-          description: Filter by legal form
-          schema:
-            $ref: '#/components/schemas/LegalForm'
-        - name: categoryId
-          in: query
-          description: Filter by activity category ID (matches organizations in this category or its subcategories)
-          schema:
-            type: string
-            format: uuid
-        - name: city
-          in: query
-          description: Filter by head office or branch city
-          schema:
-            type: string
-        - name: q
-          in: query
-          description: Search by organization name or activity description
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Paginated list of organizations
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationListResponse'
-        default:
-          $ref: '#/components/responses/DefaultError'
-
-  /public/orgs/{id}:
-    parameters:
-      - $ref: '#/components/parameters/OrganizationIdParam'
-    get:
-      tags: [Organizations]
-      operationId: getOrgById
-      summary: Get full organization card with addresses, contacts, activities, and all geographical branches
-      responses:
-        "200":
-          description: Full organization card
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Organization'
-        default:
-          $ref: '#/components/responses/DefaultError'
-
-  /public/orgs/{id}/branches:
-    parameters:
-      - $ref: '#/components/parameters/OrganizationIdParam'
-    get:
-      tags: [Organizations]
-      operationId: listOrgBranches
-      summary: Get organization branches with locations for map rendering
-      parameters:
-        - name: status
-          in: query
-          description: Filter by branch status
-          schema:
-            $ref: '#/components/schemas/BranchStatus'
-        - name: city
-          in: query
-          description: Filter branches by city
-          schema:
-            type: string
-      responses:
-        "200":
-          description: List of organization branches with addresses and geolocation
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Branch'
-        default:
-          $ref: '#/components/responses/DefaultError'
-
-  /drafts:
-    get:
-      tags: [Manager Drafts]
-      operationId: listDrafts
-      summary: List organization drafts (required permission drafts:read)
-      description: Manager sees own drafts; Auditor sees drafts according to permissions.
-      parameters:
-        - $ref: '#/components/parameters/LimitParam'
-        - $ref: '#/components/parameters/OffsetParam'
-        - name: status
-          in: query
-          description: Filter by draft workflow status
-          schema:
-            $ref: '#/components/schemas/DraftStatus'
-        - name: organizationId
-          in: query
-          description: Filter by target organization ID
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: Paginated list of drafts
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraftListResponse'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-    post:
-      tags: [Manager Drafts]
-      operationId: createDraft
-      summary: Create a new organization draft (required permission drafts:write)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateOrganizationDraftRequest'
-      responses:
-        "201":
-          description: Draft created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraft'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-
-  /drafts/{draftId}:
-    parameters:
-      - $ref: '#/components/parameters/DraftIdParam'
-    get:
-      tags: [Manager Drafts]
-      operationId: getDraftById
-      summary: Get draft details by ID (required permission drafts:read)
-      responses:
-        "200":
-          description: Draft details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraft'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-    put:
-      tags: [Manager Drafts]
-      operationId: updateDraft
-      summary: Edit draft content in DRAFT or REJECTED status (required permission drafts:write)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateOrganizationDraftRequest'
-      responses:
-        "200":
-          description: Draft updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraft'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-    delete:
-      tags: [Manager Drafts]
-      operationId: deleteDraft
-      summary: Delete draft before finalization (required permission drafts:write)
-      responses:
-        "204":
-          description: Draft deleted
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-
-  /drafts/{draftId}/submit:
-    parameters:
-      - $ref: '#/components/parameters/DraftIdParam'
-    post:
-      tags: [Manager Drafts]
-      operationId: submitDraft
-      summary: Submit draft to Auditor for validation (required permission drafts:write)
-      responses:
-        "200":
-          description: Draft submitted for validation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraft'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-
-  /auditor/drafts:
-    get:
-      tags: [Auditor Review]
-      operationId: listAuditorDrafts
-      summary: List drafts pending validation (required permission auditor:review)
-      parameters:
-        - $ref: '#/components/parameters/LimitParam'
-        - $ref: '#/components/parameters/OffsetParam'
-        - name: status
-          in: query
-          description: Filter by draft workflow status (defaults to PENDING_VALIDATION)
-          schema:
-            $ref: '#/components/schemas/DraftStatus'
-      responses:
-        "200":
-          description: Paginated list of drafts for audit
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraftListResponse'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-
-  /auditor/drafts/{draftId}/finalize:
-    parameters:
-      - $ref: '#/components/parameters/DraftIdParam'
-    post:
-      tags: [Auditor Review]
-      operationId: finalizeDraft
-      summary: Finalize draft, apply changes directly to DB without history, and remove draft (required permission auditor:review)
-      responses:
-        "200":
-          description: Draft finalized and applied to organization
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Organization'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-
-  /auditor/drafts/{draftId}/reject:
-    parameters:
-      - $ref: '#/components/parameters/DraftIdParam'
-    post:
-      tags: [Auditor Review]
-      operationId: rejectDraft
-      summary: Reject draft and return it to Manager with reason (required permission auditor:review)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RejectDraftRequest'
-      responses:
-        "200":
-          description: Draft rejected
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrganizationDraft'
-        default:
-          $ref: '#/components/responses/DefaultError'
-      security:
-        - BearerAuth: []
-
+    /public/activity-categories:
+        get:
+            tags:
+                - Catalog
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/ActivityCategoryNode'
+                    description: Hierarchical list of root activity categories with nested children
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            operationId: listActivityCategories
+            summary: Get hierarchical tree of business activity categories
+            description: >-
+                Returns category tree (e.g. Construction -> Finishing Works -> Tilers) for directory
+                navigation and filtering.
+    /public/orgs:
+        get:
+            tags:
+                - Organizations
+            parameters:
+                -
+                    $ref: '#/components/parameters/LimitParam'
+                -
+                    $ref: '#/components/parameters/OffsetParam'
+                -
+                    name: status
+                    description: Filter by organization status
+                    schema:
+                        $ref: '#/components/schemas/OrganizationStatus'
+                    in: query
+                -
+                    name: legalForm
+                    description: Filter by legal form
+                    schema:
+                        $ref: '#/components/schemas/LegalForm'
+                    in: query
+                -
+                    name: categoryId
+                    description: >-
+                        Filter by activity category ID (matches organizations in this category or its
+                        subcategories)
+                    schema:
+                        format: uuid
+                        type: string
+                    in: query
+                -
+                    name: city
+                    description: Filter by head office or branch city
+                    schema:
+                        type: string
+                    in: query
+                -
+                    name: q
+                    description: Search by organization name or activity description
+                    schema:
+                        type: string
+                    in: query
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationListResponse'
+                    description: Paginated list of organizations
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            operationId: listOrgs
+            summary: Search and paginate finalized organizations in directory
+    /public/orgs/{id}:
+        get:
+            tags:
+                - Organizations
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+                    description: Full organization card
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            operationId: getOrgById
+            summary: Get full organization card with addresses, contacts, activities, and all geographical branches
+        parameters:
+            -
+                $ref: '#/components/parameters/OrganizationIdParam'
+    /public/orgs/{id}/branches:
+        get:
+            tags:
+                - Organizations
+            parameters:
+                -
+                    name: status
+                    description: Filter by branch status
+                    schema:
+                        $ref: '#/components/schemas/BranchStatus'
+                    in: query
+                -
+                    name: city
+                    description: Filter branches by city
+                    schema:
+                        type: string
+                    in: query
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/Branch'
+                    description: List of organization branches with addresses and geolocation
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            operationId: listOrgBranches
+            summary: Get organization branches with locations for map rendering
+        parameters:
+            -
+                $ref: '#/components/parameters/OrganizationIdParam'
+    /drafts:
+        get:
+            tags:
+                - Manager Drafts
+            parameters:
+                -
+                    $ref: '#/components/parameters/LimitParam'
+                -
+                    $ref: '#/components/parameters/OffsetParam'
+                -
+                    name: status
+                    description: Filter by draft workflow status
+                    schema:
+                        $ref: '#/components/schemas/DraftStatus'
+                    in: query
+                -
+                    name: organizationId
+                    description: Filter by target organization ID
+                    schema:
+                        format: uuid
+                        type: string
+                    in: query
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraftListResponse'
+                    description: Paginated list of drafts
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: listDrafts
+            summary: List organization drafts (required permission drafts:read)
+            description: Manager sees own drafts; Auditor sees drafts according to permissions.
+        post:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateOrganizationDraftRequest'
+                required: true
+            tags:
+                - Manager Drafts
+            responses:
+                '201':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraft'
+                    description: Draft created
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: createDraft
+            summary: Create a new organization draft (required permission drafts:write)
+    /drafts/{draftId}:
+        get:
+            tags:
+                - Manager Drafts
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraft'
+                    description: Draft details
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: getDraftById
+            summary: Get draft details by ID (required permission drafts:read)
+        put:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateOrganizationDraftRequest'
+                required: true
+            tags:
+                - Manager Drafts
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraft'
+                    description: Draft updated
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: updateDraft
+            summary: Edit draft content in DRAFT or REJECTED status (required permission drafts:write)
+        delete:
+            tags:
+                - Manager Drafts
+            responses:
+                '204':
+                    description: Draft deleted
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: deleteDraft
+            summary: Delete draft before finalization (required permission drafts:write)
+        parameters:
+            -
+                $ref: '#/components/parameters/DraftIdParam'
+    /drafts/{draftId}/submit:
+        post:
+            tags:
+                - Manager Drafts
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraft'
+                    description: Draft submitted for validation
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: submitDraft
+            summary: Submit draft to Auditor for validation (required permission drafts:write)
+        parameters:
+            -
+                $ref: '#/components/parameters/DraftIdParam'
+    /auditor/drafts:
+        get:
+            tags:
+                - Auditor Review
+            parameters:
+                -
+                    $ref: '#/components/parameters/LimitParam'
+                -
+                    $ref: '#/components/parameters/OffsetParam'
+                -
+                    name: status
+                    description: Filter by draft workflow status (defaults to PENDING_VALIDATION)
+                    schema:
+                        $ref: '#/components/schemas/DraftStatus'
+                    in: query
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraftListResponse'
+                    description: Paginated list of drafts for audit
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: listAuditorDrafts
+            summary: List drafts pending validation (required permission auditor:review)
+    /auditor/drafts/{draftId}/finalize:
+        post:
+            tags:
+                - Auditor Review
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+                    description: Draft finalized and applied to organization
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: finalizeDraft
+            summary: >-
+                Finalize draft, apply changes directly to DB without history, and remove draft (required
+                permission auditor:review)
+        parameters:
+            -
+                $ref: '#/components/parameters/DraftIdParam'
+    /auditor/drafts/{draftId}/reject:
+        post:
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RejectDraftRequest'
+                required: true
+            tags:
+                - Auditor Review
+            responses:
+                '200':
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationDraft'
+                    description: Draft rejected
+                default:
+                    $ref: '#/components/responses/DefaultError'
+            security:
+                -
+                    BearerAuth: []
+            operationId: rejectDraft
+            summary: Reject draft and return it to Manager with reason (required permission auditor:review)
+        parameters:
+            -
+                $ref: '#/components/parameters/DraftIdParam'
 components:
-  schemas:
-    LegalForm:
-      description: Legal form - LLC, JSC, PJSC, IE (Individual Entrepreneur), SELF_EMPLOYED
-      type: string
-      enum:
-        - LLC
-        - JSC
-        - PJSC
-        - IE
-        - SELF_EMPLOYED
-
-    OrganizationStatus:
-      description: Organization status in system / FNS
-      type: string
-      enum:
-        - ACTIVE
-        - LIQUIDATING
-        - LIQUIDATED
-        - SUSPENDED
-
-    BranchStatus:
-      description: Branch status
-      type: string
-      enum:
-        - ACTIVE
-        - CLOSED
-        - SUSPENDED
-
-    DraftStatus:
-      description: Draft lifecycle status (DRAFT -> PENDING_VALIDATION -> REJECTED -> DRAFT/PENDING_VALIDATION, or deleted on finalize)
-      type: string
-      enum:
-        - DRAFT
-        - PENDING_VALIDATION
-        - REJECTED
-
-    ActivityCategoryRef:
-      description: Hierarchical activity node reference (e.g. Construction -> Finishing Works -> Tilers)
-      type: object
-      required:
-        - id
-        - name
-        - path
-      properties:
-        id:
-          type: string
-          format: uuid
-        parentId:
-          type: string
-          format: uuid
-          nullable: true
-        code:
-          type: string
-          description: Optional classifier code (e.g. OKVED or internal taxonomy code)
-        name:
-          type: string
-          example: Плиточники
-        path:
-          type: array
-          description: Ordered breadcrumb from root to leaf for structural search & UI display
-          items:
+    schemas:
+        LegalForm:
+            description: Legal form - LLC, JSC, PJSC, IE (Individual Entrepreneur), SELF_EMPLOYED
+            enum:
+                - LLC
+                - JSC
+                - PJSC
+                - IE
+                - SELF_EMPLOYED
             type: string
-          example:
-            - Строительство
-            - Отделочные работы
-            - Плиточники
-
-    ActivityCategoryNode:
-      description: Recursive node of the activity categories directory tree
-      type: object
-      required:
-        - id
-        - name
-        - children
-      properties:
-        id:
-          type: string
-          format: uuid
-        parentId:
-          type: string
-          format: uuid
-          nullable: true
-        code:
-          type: string
-        name:
-          type: string
-        children:
-          type: array
-          items:
-            $ref: '#/components/schemas/ActivityCategoryNode'
-
-    Contacts:
-      description: Basic organization or branch contact details
-      type: object
-      properties:
-        phone:
-          type: string
-          example: "+7 (495) 123-45-67"
-        email:
-          type: string
-          format: email
-        website:
-          type: string
-          format: uri
-        workingHours:
-          type: string
-          example: "Mon-Fri 09:00-18:00"
-
-    OrganizationPayload:
-      description: Full editable state of an Organization card (used both in DB and in drafts)
-      type: object
-      required:
-        - legalForm
-        - status
-        - name
-      properties:
-        legalForm:
-          $ref: '#/components/schemas/LegalForm'
-        status:
-          $ref: '#/components/schemas/OrganizationStatus'
-          default: ACTIVE
-        name:
-          $ref: '#/components/schemas/OrganizationName'
-        description:
-          type: string
-          description: Short public summary of company profile and services
-        activityDescription:
-          type: string
-          description: Detailed text description of business activities
-        activityCategories:
-          type: array
-          description: Assigned activity categories in hierarchical taxonomy (first or marked primary can be treated as main)
-          items:
-            $ref: '#/components/schemas/ActivityCategoryRef'
-        primaryActivityCategoryId:
-          type: string
-          format: uuid
-          nullable: true
-        contacts:
-          $ref: '#/components/schemas/Contacts'
-        legalAddress:
-          $ref: '#/components/schemas/Address'
-        actualAddress:
-          $ref: '#/components/schemas/Address'
-        director:
-          $ref: '#/components/schemas/Director'
-        bankAccounts:
-          type: array
-          items:
-            $ref: '#/components/schemas/BankAccount'
-        branches:
-          type: array
-          description: Geographically distributed branches/divisions displayed on map
-          items:
-            $ref: '#/components/schemas/Branch'
-
-    Organization:
-      allOf:
-        - type: object
-          required:
-            - id
-            - version
-            - createdAt
-            - updatedAt
-          properties:
-            id:
-              type: string
-              format: uuid
-              example: 550e8400-e29b-41d4-a716-446655440000
-            version:
-              type: integer
-              format: int64
-              minimum: 1
-              description: Optimistic locking version incremented on each finalized change
-            createdAt:
-              type: string
-              format: date-time
-            updatedAt:
-              type: string
-              format: date-time
-        - $ref: '#/components/schemas/OrganizationPayload'
-
-    OrganizationListResponse:
-      type: object
-      required:
-        - items
-        - total
-        - limit
-        - offset
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Organization'
-        total:
-          type: integer
-          format: int64
-          minimum: 0
-        limit:
-          type: integer
-          format: int32
-          minimum: 1
-        offset:
-          type: integer
-          format: int32
-          minimum: 0
-
-    OrganizationName:
-      type: object
-      required:
-        - shortName
-        - fullName
-      properties:
-        shortName:
-          type: string
-        fullName:
-          type: string
-
-    Address:
-      type: object
-      required:
-        - country
-        - city
-        - street
-        - geolocation
-      properties:
-        postalCode:
-          type: string
-        country:
-          type: string
-        region:
-          type: string
-        city:
-          type: string
-        street:
-          type: string
-        house:
-          type: string
-        apartment:
-          type: string
-        geolocation:
-          $ref: '#/components/schemas/Geolocation'
-
-    Geolocation:
-      description: Geolocation coordinates and map settings
-      type: object
-      required:
-        - latitude
-        - longitude
-        - mapProvider
-        - mapZoom
-      properties:
-        latitude:
-          type: string
-        longitude:
-          type: string
-        mapProvider:
-          type: string
-          enum:
-            - GOOGLE
-            - YANDEX
-        mapZoom:
-          type: integer
-
-    Director:
-      type: object
-      required:
-        - fullName
-      properties:
-        fullName:
-          type: string
-        position:
-          type: string
-        inn:
-          type: string
-          pattern: '^\d{12}$'
-
-    BankAccount:
-      type: object
-      required:
-        - accountNumber
-        - bankName
-        - bik
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Optional for newly added accounts inside a draft; assigned on creation/finalization
-        accountNumber:
-          type: string
-        correspondentAccount:
-          type: string
-        bankName:
-          type: string
-        bik:
-          type: string
-          pattern: '^\d{9}$'
-        isPrimary:
-          type: boolean
-          default: false
-
-    Branch:
-      description: Geographical branch/division shown on map with local address and contacts
-      type: object
-      required:
-        - name
-        - status
-        - address
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Optional for newly added branches inside a draft; assigned on creation/finalization
-        name:
-          type: string
-        kpp:
-          type: string
-          pattern: '^\d{9}$'
-        status:
-          $ref: '#/components/schemas/BranchStatus'
-          default: ACTIVE
-        isHeadquarters:
-          type: boolean
-          default: false
-        address:
-          $ref: '#/components/schemas/Address'
-        contacts:
-          $ref: '#/components/schemas/Contacts'
-        activityCategoryIds:
-          type: array
-          description: Optional subset of activity categories provided specifically at this location
-          items:
+        OrganizationStatus:
+            description: Organization status in system / FNS
+            enum:
+                - ACTIVE
+                - LIQUIDATING
+                - LIQUIDATED
+                - SUSPENDED
             type: string
-            format: uuid
-
-    OrganizationDraft:
-      description: Organization change draft
-      type: object
-      required:
-        - id
-        - status
-        - author
-        - payload
-        - createdAt
-        - updatedAt
-      properties:
-        id:
-          type: string
-          format: uuid
-        organizationId:
-          type: string
-          format: uuid
-          nullable: true
-          description: Target organization ID; null when draft creates a new organization
-        baseVersion:
-          type: integer
-          format: int64
-          nullable: true
-          description: Version of target organization at draft creation/update time for optimistic locking
-        status:
-          $ref: '#/components/schemas/DraftStatus'
-        author:
-          type: string
-        reviewedBy:
-          type: string
-          nullable: true
-        rejectionReason:
-          type: string
-          nullable: true
-        payload:
-          $ref: '#/components/schemas/OrganizationPayload'
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        submittedAt:
-          type: string
-          format: date-time
-          nullable: true
-        reviewedAt:
-          type: string
-          format: date-time
-          nullable: true
-
-    CreateOrganizationDraftRequest:
-      type: object
-      required:
-        - payload
-      properties:
-        organizationId:
-          type: string
-          format: uuid
-          nullable: true
-          description: Omit or pass null to draft a brand-new organization
-        baseVersion:
-          type: integer
-          format: int64
-          nullable: true
-          description: Expected current version when editing an existing organization
-        payload:
-          $ref: '#/components/schemas/OrganizationPayload'
-
-    UpdateOrganizationDraftRequest:
-      type: object
-      required:
-        - payload
-      properties:
-        baseVersion:
-          type: integer
-          format: int64
-          nullable: true
-        payload:
-          $ref: '#/components/schemas/OrganizationPayload'
-
-    RejectDraftRequest:
-      type: object
-      required:
-        - reason
-      properties:
-        reason:
-          type: string
-          minLength: 1
-          description: Explanation of why the draft was rejected
-
-    OrganizationDraftListResponse:
-      type: object
-      required:
-        - items
-        - total
-        - limit
-        - offset
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/OrganizationDraft'
-        total:
-          type: integer
-          format: int64
-          minimum: 0
-        limit:
-          type: integer
-          format: int32
-          minimum: 1
-        offset:
-          type: integer
-          format: int32
-          minimum: 0
-
-    Error:
-      type: object
-      required:
-        - code
-        - message
-      properties:
-        code:
-          type: string
-        message:
-          type: string
-
-  parameters:
-    LimitParam:
-      name: limit
-      in: query
-      description: Maximum number of items to return
-      schema:
-        type: integer
-        format: int32
-        minimum: 1
-        maximum: 100
-        default: 20
-
-    OffsetParam:
-      name: offset
-      in: query
-      description: Number of items to skip
-      schema:
-        type: integer
-        format: int32
-        minimum: 0
-        default: 0
-
-    OrganizationIdParam:
-      name: id
-      in: path
-      required: true
-      description: Organization ID
-      schema:
-        type: string
-        format: uuid
-
-    DraftIdParam:
-      name: draftId
-      in: path
-      required: true
-      description: Draft ID
-      schema:
-        type: string
-        format: uuid
-
-  responses:
-    DefaultError:
-      description: Unexpected error
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-
-  securitySchemes:
-    BearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+        BranchStatus:
+            description: Branch status
+            enum:
+                - ACTIVE
+                - CLOSED
+                - SUSPENDED
+            type: string
+        DraftStatus:
+            description: >-
+                Draft lifecycle status (DRAFT -> PENDING_VALIDATION -> REJECTED -> DRAFT/PENDING_VALIDATION,
+                or deleted on finalize)
+            enum:
+                - DRAFT
+                - PENDING_VALIDATION
+                - REJECTED
+            type: string
+        ActivityCategoryRef:
+            description: Hierarchical activity node reference (e.g. Construction -> Finishing Works -> Tilers)
+            required:
+                - id
+                - name
+                - path
+            type: object
+            properties:
+                id:
+                    format: uuid
+                    type: string
+                parentId:
+                    nullable: true
+                    format: uuid
+                    type: string
+                code:
+                    description: Optional classifier code (e.g. OKVED or internal taxonomy code)
+                    type: string
+                name:
+                    type: string
+                    example: Плиточники
+                path:
+                    description: Ordered breadcrumb from root to leaf for structural search & UI display
+                    type: array
+                    items:
+                        type: string
+                    example:
+                        - Строительство
+                        - Отделочные работы
+                        - Плиточники
+        ActivityCategoryNode:
+            description: Recursive node of the activity categories directory tree
+            required:
+                - id
+                - name
+                - children
+            type: object
+            properties:
+                id:
+                    format: uuid
+                    type: string
+                parentId:
+                    nullable: true
+                    format: uuid
+                    type: string
+                code:
+                    type: string
+                name:
+                    type: string
+                children:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ActivityCategoryNode'
+        Contacts:
+            description: Basic organization or branch contact details
+            type: object
+            properties:
+                phone:
+                    type: string
+                    example: +7 (495) 123-45-67
+                email:
+                    format: email
+                    type: string
+                website:
+                    format: uri
+                    type: string
+                workingHours:
+                    type: string
+                    example: Mon-Fri 09:00-18:00
+        OrganizationPayload:
+            description: Full editable state of an Organization card (used both in DB and in drafts)
+            required:
+                - legalForm
+                - status
+                - name
+            type: object
+            properties:
+                legalForm:
+                    $ref: '#/components/schemas/LegalForm'
+                status:
+                    $ref: '#/components/schemas/OrganizationStatus'
+                    default: ACTIVE
+                name:
+                    $ref: '#/components/schemas/OrganizationName'
+                description:
+                    description: Short public summary of company profile and services
+                    type: string
+                activityDescription:
+                    description: Detailed text description of business activities
+                    type: string
+                activityCategories:
+                    description: >-
+                        Assigned activity categories in hierarchical taxonomy (first or marked primary can be
+                        treated as main)
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ActivityCategoryRef'
+                primaryActivityCategoryId:
+                    nullable: true
+                    format: uuid
+                    type: string
+                contacts:
+                    $ref: '#/components/schemas/Contacts'
+                legalAddress:
+                    $ref: '#/components/schemas/Address'
+                actualAddress:
+                    $ref: '#/components/schemas/Address'
+                director:
+                    $ref: '#/components/schemas/Director'
+                bankAccounts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BankAccount'
+                branches:
+                    description: Geographically distributed branches/divisions displayed on map
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Branch'
+        Organization:
+            allOf:
+                -
+                    required:
+                        - id
+                        - version
+                        - createdAt
+                        - updatedAt
+                    type: object
+                    properties:
+                        id:
+                            format: uuid
+                            type: string
+                            example: 550e8400-e29b-41d4-a716-446655440000
+                        version:
+                            format: int64
+                            description: Optimistic locking version incremented on each finalized change
+                            minimum: 1
+                            type: integer
+                        createdAt:
+                            format: date-time
+                            type: string
+                        updatedAt:
+                            format: date-time
+                            type: string
+                -
+                    $ref: '#/components/schemas/OrganizationPayload'
+        OrganizationListResponse:
+            required:
+                - items
+                - total
+                - limit
+                - offset
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Organization'
+                total:
+                    format: int64
+                    minimum: 0
+                    type: integer
+                limit:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                offset:
+                    format: int32
+                    minimum: 0
+                    type: integer
+        OrganizationName:
+            required:
+                - shortName
+                - fullName
+            type: object
+            properties:
+                shortName:
+                    type: string
+                fullName:
+                    type: string
+        Address:
+            required:
+                - country
+                - city
+                - street
+                - geolocation
+            type: object
+            properties:
+                postalCode:
+                    type: string
+                country:
+                    type: string
+                region:
+                    type: string
+                city:
+                    type: string
+                street:
+                    type: string
+                house:
+                    type: string
+                apartment:
+                    type: string
+                geolocation:
+                    $ref: '#/components/schemas/Geolocation'
+        Geolocation:
+            description: Geolocation coordinates and map settings
+            required:
+                - latitude
+                - longitude
+                - mapProvider
+                - mapZoom
+            type: object
+            properties:
+                latitude:
+                    type: string
+                longitude:
+                    type: string
+                mapProvider:
+                    enum:
+                        - GOOGLE
+                        - YANDEX
+                    type: string
+                mapZoom:
+                    type: integer
+        Director:
+            required:
+                - fullName
+            type: object
+            properties:
+                fullName:
+                    type: string
+                position:
+                    type: string
+                inn:
+                    pattern: ^\d{12}$
+                    type: string
+        BankAccount:
+            required:
+                - accountNumber
+                - bankName
+                - bik
+            type: object
+            properties:
+                id:
+                    format: uuid
+                    description: Optional for newly added accounts inside a draft; assigned on creation/finalization
+                    type: string
+                accountNumber:
+                    type: string
+                correspondentAccount:
+                    type: string
+                bankName:
+                    type: string
+                bik:
+                    pattern: ^\d{9}$
+                    type: string
+                isPrimary:
+                    default: false
+                    type: boolean
+        Branch:
+            description: Geographical branch/division shown on map with local address and contacts
+            required:
+                - name
+                - status
+                - address
+            type: object
+            properties:
+                id:
+                    format: uuid
+                    description: Optional for newly added branches inside a draft; assigned on creation/finalization
+                    type: string
+                name:
+                    type: string
+                kpp:
+                    pattern: ^\d{9}$
+                    type: string
+                status:
+                    $ref: '#/components/schemas/BranchStatus'
+                    default: ACTIVE
+                isHeadquarters:
+                    default: false
+                    type: boolean
+                address:
+                    $ref: '#/components/schemas/Address'
+                contacts:
+                    $ref: '#/components/schemas/Contacts'
+                activityCategoryIds:
+                    description: Optional subset of activity categories provided specifically at this location
+                    type: array
+                    items:
+                        format: uuid
+                        type: string
+        OrganizationDraft:
+            description: Organization change draft
+            required:
+                - id
+                - status
+                - author
+                - payload
+                - createdAt
+                - updatedAt
+            type: object
+            properties:
+                id:
+                    format: uuid
+                    type: string
+                organizationId:
+                    nullable: true
+                    format: uuid
+                    description: Target organization ID; null when draft creates a new organization
+                    type: string
+                baseVersion:
+                    nullable: true
+                    format: int64
+                    description: Version of target organization at draft creation/update time for optimistic locking
+                    type: integer
+                status:
+                    $ref: '#/components/schemas/DraftStatus'
+                author:
+                    type: string
+                reviewedBy:
+                    nullable: true
+                    type: string
+                rejectionReason:
+                    nullable: true
+                    type: string
+                payload:
+                    $ref: '#/components/schemas/OrganizationPayload'
+                createdAt:
+                    format: date-time
+                    type: string
+                updatedAt:
+                    format: date-time
+                    type: string
+                submittedAt:
+                    nullable: true
+                    format: date-time
+                    type: string
+                reviewedAt:
+                    nullable: true
+                    format: date-time
+                    type: string
+        CreateOrganizationDraftRequest:
+            required:
+                - payload
+            type: object
+            properties:
+                organizationId:
+                    nullable: true
+                    format: uuid
+                    description: Omit or pass null to draft a brand-new organization
+                    type: string
+                baseVersion:
+                    nullable: true
+                    format: int64
+                    description: Expected current version when editing an existing organization
+                    type: integer
+                payload:
+                    $ref: '#/components/schemas/OrganizationPayload'
+        UpdateOrganizationDraftRequest:
+            required:
+                - payload
+            type: object
+            properties:
+                baseVersion:
+                    nullable: true
+                    format: int64
+                    type: integer
+                payload:
+                    $ref: '#/components/schemas/OrganizationPayload'
+        RejectDraftRequest:
+            required:
+                - reason
+            type: object
+            properties:
+                reason:
+                    description: Explanation of why the draft was rejected
+                    minLength: 1
+                    type: string
+        OrganizationDraftListResponse:
+            required:
+                - items
+                - total
+                - limit
+                - offset
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/OrganizationDraft'
+                total:
+                    format: int64
+                    minimum: 0
+                    type: integer
+                limit:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                offset:
+                    format: int32
+                    minimum: 0
+                    type: integer
+        Error:
+            required:
+                - code
+                - message
+            type: object
+            properties:
+                code:
+                    type: string
+                message:
+                    type: string
+    responses:
+        DefaultError:
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+            description: Unexpected error
+    parameters:
+        LimitParam:
+            name: limit
+            description: Maximum number of items to return
+            schema:
+                format: int32
+                default: 20
+                maximum: 100
+                minimum: 1
+                type: integer
+            in: query
+        OffsetParam:
+            name: offset
+            description: Number of items to skip
+            schema:
+                format: int32
+                default: 0
+                minimum: 0
+                type: integer
+            in: query
+        OrganizationIdParam:
+            name: id
+            description: Organization ID
+            schema:
+                format: uuid
+                type: string
+            in: path
+            required: true
+        DraftIdParam:
+            name: draftId
+            description: Draft ID
+            schema:
+                format: uuid
+                type: string
+            in: path
+            required: true
+    securitySchemes:
+        BearerAuth:
+            scheme: bearer
+            bearerFormat: JWT
+            type: http
